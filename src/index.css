@@ -1,0 +1,293 @@
+@import 'tailwindcss';
+
+/* Renata P. — design tokens */
+@theme {
+  --color-paper: #f4f2ed;
+  --color-paper-light: #fbfaf7;
+  --color-ink: #171717;
+  --color-stone: #d4d0c8;
+  --color-taupe: #8b8175;
+  --color-silver: #aaaeb3;
+  --color-charcoal: #343434;
+
+  /*
+   * Accessible text variants of Taupe and Silver: at least 4.5:1 on paper and
+   * paper-light. For small text on light backgrounds only; on ink they are too
+   * dark (about 3.3:1). Large type, icons and decoration keep the originals.
+   */
+  --color-taupe-text: #70675e;
+  --color-silver-text: #666b70;
+
+  --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Cormorant Garamond', ui-serif, Georgia, serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --ease-editorial: cubic-bezier(0.2, 0.7, 0.1, 1);
+
+  --animate-rise: rise 1s var(--ease-editorial) both;
+  --animate-line: line-mask 1s var(--ease-editorial) backwards;
+  --animate-assemble: assemble 1.2s var(--ease-editorial) backwards;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(0.35em);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    /* Only acts when a word would leave the screen, e.g. with enlarged text spacing. */
+    overflow-wrap: break-word;
+  }
+
+  ::selection {
+    background-color: var(--color-ink);
+    color: var(--color-paper);
+  }
+
+  /* Sections receive programmatic focus after menu navigation; no ring around whole sections. */
+  section[tabindex='-1']:focus {
+    outline: none;
+  }
+
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      /* not a near-zero duration: that would make every property transition on resize */
+      transition-property: none !important;
+    }
+  }
+}
+
+/* ── Motion ──────────────────────────────────────
+ * Timing lives here; components only say what reveals and in which order.
+ * fast: hover and press. medium: lists and small text. slow: headlines, images.
+ */
+:root {
+  --motion-fast: 300ms;
+  --motion-medium: 700ms;
+  --motion-slow: 1000ms;
+  --motion-stagger: 90ms;
+
+  /* Strength of every scroll-linked layer, by breakpoint */
+  --parallax: 0.25;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --parallax: 0.5;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --parallax: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --parallax: 0;
+  }
+}
+
+/*
+ * Scroll and pointer values, written by src/motion directly on each moving
+ * layer. Not inherited, so a change never restyles the layer's contents.
+ */
+@property --view { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --leave { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --enter { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --draw { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --mx { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --my { syntax: '<number>'; inherits: false; initial-value: 0; }
+
+@keyframes reveal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes reveal-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * A headline line uncovered from the top while it rises 0.45em. The mask itself
+ * never changes: it slides down and the text inside slides up by the same
+ * amount. Animating clip-path instead repaints display type on every frame,
+ * which was the main cause of dropped frames while scrolling.
+ */
+@keyframes line-mask {
+  from {
+    opacity: 0;
+    transform: translateY(calc(0.45em - 140%));
+  }
+}
+
+@keyframes line-text {
+  from {
+    transform: translateY(140%);
+  }
+}
+
+@keyframes reveal-clip {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes settle {
+  from {
+    scale: 1.06;
+  }
+}
+
+@keyframes draw-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes assemble {
+  from {
+    opacity: 0;
+    translate: 0 var(--from, 32px);
+  }
+}
+
+@layer components {
+  /* Hidden states exist only when motion is welcome, so content is never lost without it. */
+  @media screen and (prefers-reduced-motion: no-preference) {
+    [data-reveal]:not([data-shown], :focus-within),
+    [data-stagger]:not([data-shown], :focus-within) > * {
+      opacity: 0;
+    }
+
+    [data-reveal][data-shown],
+    [data-stagger][data-shown] > * {
+      animation: var(--motion-slow) var(--ease-editorial) var(--reveal-delay, 0ms) backwards reveal-rise;
+    }
+
+    [data-stagger][data-shown] > * {
+      animation-duration: var(--motion-medium);
+      animation-delay: calc(var(--reveal-delay, 0ms) + var(--i, 0) * var(--motion-stagger));
+    }
+
+    [data-reveal='fade'][data-shown],
+    [data-stagger='fade'][data-shown] > * {
+      animation-name: reveal-fade;
+    }
+
+    [data-reveal='line'][data-shown],
+    [data-stagger='line'][data-shown] > * {
+      animation-name: line-mask;
+      animation-duration: var(--motion-slow);
+    }
+
+    /* Negative insets leave room for descenders and italic overhang. */
+    .line {
+      clip-path: inset(-25% -20% -40% -20%);
+    }
+
+    .animate-line > .line-text,
+    [data-stagger='line'][data-shown] > .line > .line-text {
+      animation: var(--motion-slow) var(--ease-editorial) backwards line-text;
+      animation-delay: inherit;
+    }
+
+    [data-reveal='clip'][data-shown] {
+      animation-name: reveal-clip;
+    }
+
+    [data-reveal='clip'][data-shown] > * {
+      animation: var(--motion-slow) var(--ease-editorial) var(--reveal-delay, 0ms) backwards settle;
+    }
+
+    [data-shown='instant'],
+    [data-shown='instant'] > * {
+      animation: none;
+    }
+
+    /* Hairlines drawn from the left as their block reveals */
+    [data-shown] [data-draw] {
+      transform-origin: left;
+      animation: var(--motion-slow) var(--ease-editorial) calc(var(--reveal-delay, 0ms) + 120ms) backwards draw-x;
+    }
+
+    /* Own compositor layer only while on screen; "paint" layers are too small to need one */
+    [data-active][data-layer]:not([data-layer='paint']),
+    [data-active] [data-layer]:not([data-layer='paint']) {
+      will-change: translate, scale;
+    }
+  }
+
+  [data-stagger] > :nth-child(2) { --i: 1; }
+  [data-stagger] > :nth-child(3) { --i: 2; }
+  [data-stagger] > :nth-child(4) { --i: 3; }
+  [data-stagger] > :nth-child(5) { --i: 4; }
+  [data-stagger] > :nth-child(6) { --i: 5; }
+  [data-stagger] > :nth-child(7) { --i: 6; }
+  [data-stagger] > :nth-child(n + 8) { --i: 7; }
+
+  .line,
+  .line-text {
+    display: block;
+  }
+
+  /* Underline that enters from the left and leaves to the right of its `group` link */
+  .wipe {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    background-color: currentColor;
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 500ms var(--ease-editorial);
+  }
+
+  .group:focus-visible .wipe {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+
+  @media (hover: hover) {
+    .group:hover .wipe {
+      transform: scaleX(1);
+      transform-origin: left;
+    }
+  }
+}
